@@ -1271,6 +1271,7 @@ erDiagram
     DISTRIBUTION_RULE {
         bigint id PK
         varchar rule_name "уникальное имя правила"
+        text[] distribution_groups "список групп (cache, bucket)"
         timestamp start_time
     }
 
@@ -1279,7 +1280,7 @@ erDiagram
         varchar group_name "cache / bucket"
     }
 
-    DISTRIBUTION_RULE ||--o{ DISTRIBUTION_GROUP : "связь правило → группы"
+    DISTRIBUTION_RULE ||--o{ DISTRIBUTION_GROUP : "мапинг через distribution_groups"
     DISTRIBUTION_GROUP ||--o{ DICTIONARY_DISTRIBUTION_MEMBER : "содержит записи"
 ```
 
@@ -1303,6 +1304,7 @@ entity DICTIONARY_DISTRIBUTION_MEMBER {
 entity DISTRIBUTION_RULE {
   * id : bigint <<PK>>
   rule_name : varchar
+  distribution_groups : text[]
   start_time : timestamp
 }
 
@@ -1311,7 +1313,7 @@ entity DISTRIBUTION_GROUP {
   group_name : varchar
 }
 
-DISTRIBUTION_RULE ||--o{ DISTRIBUTION_GROUP : "связь правило → группы"
+DISTRIBUTION_RULE ||--o{ DISTRIBUTION_GROUP : "мапинг через distribution_groups"
 DISTRIBUTION_GROUP ||--o{ DICTIONARY_DISTRIBUTION_MEMBER : "содержит записи"
 @enduml
 ```
@@ -2941,18 +2943,29 @@ erDiagram
         timestamp created_at
     }
 
+    DISTRIBUTION_GROUP {
+        bigint id PK
+        varchar group_name UK "cache / bucket"
+    }
+
+    RULE_GROUP_MAPPING {
+        bigint rule_id PK,FK "ссылка на DISTRIBUTION_RULE"
+        bigint group_id PK,FK "ссылка на DISTRIBUTION_GROUP"
+    }
+
     DICTIONARY_DISTRIBUTION_MEMBER {
+        bigint group_id FK "ссылка на DISTRIBUTION_GROUP"
         text distribution_key_type "AGREEMENT / CLIENT / CARD / BUCKET_*"
         text distribution_key "номер договора / клиента / карты / бакета"
         text master_system "SYSTEM_A / SYSTEM_B"
         boolean is_one_way "FALSE / TRUE"
-        text distribution_group "cache / bucket"
         timestamp start_time "дата активации"
         timestamp end_time "дата деактивации (nullable)"
     }
 
-    DISTRIBUTION_RULE ||--o{ RULE_GROUP_MAPPING : "has"
-    RULE_GROUP_MAPPING }o--|| DICTIONARY_DISTRIBUTION_MEMBER : "maps to"
+    DISTRIBUTION_RULE ||--o{ RULE_GROUP_MAPPING : "входит в"
+    DISTRIBUTION_GROUP ||--o{ RULE_GROUP_MAPPING : "входит в"
+    DISTRIBUTION_GROUP ||--o{ DICTIONARY_DISTRIBUTION_MEMBER : "содержит записи"
 ```
 
 <details>
@@ -2969,21 +2982,29 @@ entity DISTRIBUTION_RULE {
   created_at : timestamp
 }
 
+entity DISTRIBUTION_GROUP {
+  * id : bigint <<PK>>
+  group_name : varchar <<UK>>
+}
+
+entity RULE_GROUP_MAPPING {
+  * rule_id : bigint <<PK,FK>>
+  * group_id : bigint <<PK,FK>>
+}
+
 entity DICTIONARY_DISTRIBUTION_MEMBER {
+  group_id : bigint <<FK>>
   distribution_key_type : text
   distribution_key : text
   master_system : text
   is_one_way : boolean
-  distribution_group : text
   start_time : timestamp
   end_time : timestamp
 }
 
-entity RULE_GROUP_MAPPING {
-}
-
-DISTRIBUTION_RULE ||--o{ RULE_GROUP_MAPPING : "has"
-RULE_GROUP_MAPPING }o--|| DICTIONARY_DISTRIBUTION_MEMBER : "maps to"
+DISTRIBUTION_RULE ||--o{ RULE_GROUP_MAPPING : "входит в"
+DISTRIBUTION_GROUP ||--o{ RULE_GROUP_MAPPING : "входит в"
+DISTRIBUTION_GROUP ||--o{ DICTIONARY_DISTRIBUTION_MEMBER : "содержит записи"
 @enduml
 ```
 
